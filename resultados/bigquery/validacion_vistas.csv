@@ -1,0 +1,13 @@
+﻿perfil,vista,registros,estado
+operativo,v_pedidos,1400,OK
+operativo,v_tickets,900,OK
+operativo,v_wip,316,OK
+operativo,v_resumen_tickets,6,OK
+tactico,v_riesgo_rotura,960,OK
+tactico,v_resumen_riesgo,20,OK
+tactico,v_flujo_regional,4,OK
+estrategico,v_region_dia,972,OK
+estrategico,v_cohortes,57,OK
+estrategico,v_sensibilidad_cohortes,2,OK
+estrategico,v_kpi_validados,7,OK
+estrategico,v_metricas_clasificacion,4,OK

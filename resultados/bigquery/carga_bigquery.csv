@@ -1,0 +1,13 @@
+﻿tabla,registros_locales,registros_bigquery,bytes_bigquery,estado,job_id
+cohortes,57,57,2850,CARGADA,5029056d-558c-40ba-b7de-63c7e9a7564c
+flujo_por_region,4,4,410,CARGADA,55dceec3-776a-42b3-bb1f-fbb33eeb6072
+kpi_ingenuo_vs_validado,7,7,289,CARGADA,8aef64da-6f47-43ce-acec-899b7da5b386
+metricas_clasificacion,4,4,230,CARGADA,3cad0b94-d8d0-4551-b65b-e28474a026b5
+pedidos_360,1400,1400,326375,CARGADA,48242af9-5dae-4dfc-acc5-5d7904c61635
+region_dia,972,972,139482,CARGADA,ade7d724-4d9c-4782-b02f-acbc624fa9a2
+resumen_riesgo_rotura,20,20,1254,CARGADA,2fcf4a9c-e546-425f-92c7-5622fbb4b027
+resumen_tickets,6,6,475,CARGADA,31ae7d9f-42ed-492b-b174-bd5b93ebb381
+riesgo_rotura,960,960,125208,CARGADA,6453eb43-9226-4a49-b356-9dc17d983afc
+sensibilidad_cohortes,2,2,84,CARGADA,0771eee0-9193-4a31-ae55-4651033c36ac
+tickets_clasificados,900,900,112270,CARGADA,049be0bb-3549-4b02-a884-b5123f8cd694
+wip_diario,316,316,12169,CARGADA,97e286ec-7e2e-416c-8511-642769a0c710

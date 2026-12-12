@@ -1,0 +1,13 @@
+﻿tabla,registros_originales,registros_bigquery,diferencia,estado
+cohortes,57,57,0,OK
+flujo_por_region,4,4,0,OK
+kpi_ingenuo_vs_validado,7,7,0,OK
+metricas_clasificacion,4,4,0,OK
+pedidos_360,1400,1400,0,OK
+region_dia,972,972,0,OK
+resumen_riesgo_rotura,20,20,0,OK
+resumen_tickets,6,6,0,OK
+riesgo_rotura,960,960,0,OK
+sensibilidad_cohortes,2,2,0,OK
+tickets_clasificados,900,900,0,OK
+wip_diario,316,316,0,OK

@@ -1,0 +1,4 @@
+﻿escenario,usuarios,actualizaciones_diarias,dias_mes,consultas_mensuales,procesamiento_gib_mes,uso_cuota_gratuita_pct,coste_sandbox
+Academico,4,5,22,5280,51.5625,5.035400390625,0 EUR
+Empresarial moderado,20,10,22,52800,515.625,50.35400390625,0 EUR
+Empresarial intensivo,50,20,30,360000,3515.625,343.32275390625,Supera la cuota gratuita

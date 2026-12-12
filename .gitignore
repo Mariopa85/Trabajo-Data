@@ -1,0 +1,11 @@
+# Ficheros generados al ejecutar ejecutar_sql.ipynb
+datos_origen/*.csv
+datos_origen/*.json
+lake/**/*.parquet
+!lake/gold/
+!lake/gold/*.parquet
+*.duckdb
+!novaretail.duckdb
+*.duckdb.wal
+__pycache__/
+.venv/

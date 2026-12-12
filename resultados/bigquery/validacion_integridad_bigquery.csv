@@ -1,0 +1,13 @@
+﻿tabla,filas_ausentes,filas_adicionales_o_distintas,estado
+cohortes,0,0,OK
+flujo_por_region,0,0,OK
+kpi_ingenuo_vs_validado,0,0,OK
+metricas_clasificacion,0,0,OK
+pedidos_360,0,0,OK
+region_dia,0,0,OK
+resumen_riesgo_rotura,0,0,OK
+resumen_tickets,0,0,OK
+riesgo_rotura,0,0,OK
+sensibilidad_cohortes,0,0,OK
+tickets_clasificados,0,0,OK
+wip_diario,0,0,OK

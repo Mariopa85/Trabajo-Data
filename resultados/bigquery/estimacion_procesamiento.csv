@@ -1,0 +1,13 @@
+﻿perfil,vista,bytes_procesados,mib_procesados,mib_facturables_estimados
+operativo,v_pedidos,326375,0.31125545501708984,10.0
+operativo,v_tickets,112270,0.10706901550292969,10.0
+operativo,v_wip,12169,0.011605262756347656,10.0
+operativo,v_resumen_tickets,475,0.00045299530029296875,10.0
+tactico,v_riesgo_rotura,125208,0.11940765380859375,10.0
+tactico,v_resumen_riesgo,1254,0.0011959075927734375,10.0
+tactico,v_flujo_regional,410,0.0003910064697265625,10.0
+estrategico,v_region_dia,139482,0.13302040100097656,10.0
+estrategico,v_cohortes,2850,0.0027179718017578125,10.0
+estrategico,v_sensibilidad_cohortes,84,8.0108642578125e-05,10.0
+estrategico,v_kpi_validados,289,0.00027561187744140625,10.0
+estrategico,v_metricas_clasificacion,230,0.0002193450927734375,10.0

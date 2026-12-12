@@ -1,0 +1,5 @@
+﻿region,fecha_inicio,fecha_fin,registros,registros_temperatura,registros_lluvia,registros_calendario,dias_festivos
+Centro,2026-01-01,2026-08-31,243,243,243,243,7
+Este,2026-01-01,2026-08-31,243,243,243,243,8
+Norte,2026-01-01,2026-08-31,243,243,243,243,7
+Sur,2026-01-01,2026-08-31,243,243,243,243,7

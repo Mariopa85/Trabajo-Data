@@ -1,0 +1,6 @@
+﻿recurso,esperado,obtenido,registros,estado
+novaretail_operaciones.v_pedidos,PERMITIDO,PERMITIDO,1400.0,OK
+novaretail_operaciones.v_tickets,PERMITIDO,PERMITIDO,900.0,OK
+novaretail_gold.pedidos_360,DENEGADO,DENEGADO,,OK
+novaretail_tactico.v_riesgo_rotura,DENEGADO,DENEGADO,,OK
+novaretail_estrategico.v_cohortes,DENEGADO,DENEGADO,,OK

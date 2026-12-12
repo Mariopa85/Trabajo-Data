@@ -1,0 +1,13 @@
+﻿perfil,dataset,vista,autorizada
+operativo,novaretail_operaciones,v_pedidos,True
+operativo,novaretail_operaciones,v_tickets,True
+operativo,novaretail_operaciones,v_wip,True
+operativo,novaretail_operaciones,v_resumen_tickets,True
+tactico,novaretail_tactico,v_riesgo_rotura,True
+tactico,novaretail_tactico,v_resumen_riesgo,True
+tactico,novaretail_tactico,v_flujo_regional,True
+estrategico,novaretail_estrategico,v_region_dia,True
+estrategico,novaretail_estrategico,v_cohortes,True
+estrategico,novaretail_estrategico,v_sensibilidad_cohortes,True
+estrategico,novaretail_estrategico,v_kpi_validados,True
+estrategico,novaretail_estrategico,v_metricas_clasificacion,True

@@ -1,0 +1,13 @@
+﻿tabla,registros_originales,registros_exportados,tamano_bytes,estado
+cohortes,57,57,2111,OK
+flujo_por_region,4,4,2177,OK
+kpi_ingenuo_vs_validado,7,7,890,OK
+metricas_clasificacion,4,4,951,OK
+pedidos_360,1400,1400,112980,OK
+region_dia,972,972,23575,OK
+resumen_riesgo_rotura,20,20,2089,OK
+resumen_tickets,6,6,1836,OK
+riesgo_rotura,960,960,30484,OK
+sensibilidad_cohortes,2,2,834,OK
+tickets_clasificados,900,900,23337,OK
+wip_diario,316,316,1798,OK

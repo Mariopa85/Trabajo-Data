@@ -1,0 +1,2 @@
+Facturas de proveedor en PDF, una por fichero. Las extrae facturas_pdf_a_json.py a ../facturas.json.
+Los ficheros ejemplo_*.pdf son facturas ficticias de prueba: se borran cuando lleguen las reales.

@@ -1,0 +1,2 @@
+Ficheros de origen tal como se reciben, con el nombre de su conjunto (pedidos.csv, ventas.csv, tickets.json...).
+Las facturas de proveedor van en PDF en facturas_pdf/. facturas.json se genera a partir de ellas con facturas_pdf_a_json.py.
