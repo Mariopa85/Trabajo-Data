@@ -203,6 +203,32 @@ def fmt_int(val: float | int) -> str:
     return f"{int(round(val)):,}".replace(",", ".")
 
 
+def _bucket_date(series: pd.Series, granularity: str) -> pd.Series:
+    """Agrupa una serie datetime según la granularidad seleccionada."""
+    s = pd.to_datetime(series, errors="coerce")
+    if granularity == "Semanal":
+        return s.dt.to_period("W-MON").dt.start_time
+    if granularity == "Mensual":
+        return s.dt.to_period("M").dt.start_time
+    return s.dt.normalize()
+
+
+def _filter_by_time(
+    df: pd.DataFrame,
+    date_col: str,
+    ts_start: pd.Timestamp,
+    ts_end: pd.Timestamp,
+    sel_months: list[str] | None,
+) -> pd.DataFrame:
+    """Filtra un DataFrame por rango de fechas y, opcionalmente, por meses YYYY-MM."""
+    if df.empty or date_col not in df.columns:
+        return df.copy()
+    mask = (df[date_col] >= ts_start) & (df[date_col] <= ts_end)
+    if sel_months is not None:
+        mask = mask & df[date_col].dt.strftime("%Y-%m").isin(sel_months)
+    return df[mask].copy()
+
+
 # ---------------------------------------------------------------------
 # Inicio de la aplicación
 # ---------------------------------------------------------------------
@@ -230,21 +256,39 @@ sel_regions = st.sidebar.multiselect(
     default=all_regions,
 )
 
-# Rango de fechas basado en region_dia (Ene-Ago 2026) con atajo para Agosto
+# Revisión temporal: rango de fechas, meses y granularidad global
+st.sidebar.divider()
+st.sidebar.subheader("📅 Revisión Temporal")
+
 if not region_dia.empty:
     min_date = region_dia["fecha"].min().date()
     max_date = region_dia["fecha"].max().date()
+    avail_months = sorted(region_dia["fecha"].dropna().dt.strftime("%Y-%m").unique())
 else:
     min_date = pedidos_360["fecha"].min().date()
     max_date = pedidos_360["fecha"].max().date()
+    avail_months = sorted(pedidos_360["fecha"].dropna().dt.strftime("%Y-%m").unique())
 
 date_preset = st.sidebar.radio(
-    "Periodo rápido",
-    options=["Todo el histórico", "Solo Agosto 2026 (Online + Tienda)", "Personalizado"],
+    "Modo de filtro temporal",
+    options=[
+        "Todo el histórico",
+        "Seleccionar mes(es)",
+        "Solo Agosto 2026 (Online + Tienda)",
+        "Rango personalizado",
+    ],
     index=0,
 )
 
+sel_months: list[str] | None = None
 if date_preset == "Todo el histórico":
+    start_date, end_date = min_date, max_date
+elif date_preset == "Seleccionar mes(es)":
+    sel_months = st.sidebar.multiselect(
+        "Meses a revisar (AAAA-MM)",
+        options=avail_months,
+        default=avail_months[-2:] if len(avail_months) >= 2 else avail_months,
+    )
     start_date, end_date = min_date, max_date
 elif date_preset == "Solo Agosto 2026 (Online + Tienda)":
     aug_start = pd.Timestamp("2026-08-01").date()
@@ -261,6 +305,12 @@ else:
         start_date, end_date = date_range[0], date_range[1]
     else:
         start_date, end_date = min_date, max_date
+
+sel_granularity = st.sidebar.selectbox(
+    "Granularidad de series temporales",
+    options=["Diaria", "Semanal", "Mensual"],
+    index=0,
+)
 
 st.sidebar.divider()
 st.sidebar.subheader("Filtros de Operación Online")
@@ -286,33 +336,46 @@ st.sidebar.caption(
 ts_start = pd.Timestamp(start_date)
 ts_end = pd.Timestamp(end_date)
 
-f_region_dia = region_dia[
-    (region_dia["region"].isin(sel_regions))
-    & (region_dia["fecha"] >= ts_start)
-    & (region_dia["fecha"] <= ts_end)
-].copy()
+f_region_dia = _filter_by_time(
+    region_dia[region_dia["region"].isin(sel_regions)],
+    "fecha",
+    ts_start,
+    ts_end,
+    sel_months,
+)
 
-f_pedidos = pedidos_360[
-    (pedidos_360["region"].isin(sel_regions))
-    & (pedidos_360["fecha"] >= ts_start)
-    & (pedidos_360["fecha"] <= ts_end)
-    & (pedidos_360["channel"].isin(sel_channels))
-    & (pedidos_360["status"].isin(sel_statuses))
-    & (pedidos_360["carrier"].isin(sel_carriers))
-].copy()
+f_pedidos = _filter_by_time(
+    pedidos_360[
+        (pedidos_360["region"].isin(sel_regions))
+        & (pedidos_360["channel"].isin(sel_channels))
+        & (pedidos_360["status"].isin(sel_statuses))
+        & (pedidos_360["carrier"].isin(sel_carriers))
+    ],
+    "fecha",
+    ts_start,
+    ts_end,
+    sel_months,
+)
 
-f_wip = wip_diario[
-    (wip_diario["region"].isin(sel_regions))
-    & (wip_diario["fecha"] >= ts_start)
-    & (wip_diario["fecha"] <= ts_end)
-].copy()
+f_wip = _filter_by_time(
+    wip_diario[wip_diario["region"].isin(sel_regions)],
+    "fecha",
+    ts_start,
+    ts_end,
+    sel_months,
+)
 
 # ---------------------------------------------------------------------
 # Encabezado principal
 # ---------------------------------------------------------------------
 st.title("NovaRetail · Cuadro de Mando Analítico")
+periodo_txt = (
+    f"Meses: **{', '.join(sel_months) if sel_months else 'Ninguno'}**"
+    if sel_months is not None
+    else f"Del **{start_date.strftime('%d/%m/%Y')}** al **{end_date.strftime('%d/%m/%Y')}**"
+)
 st.markdown(
-    f"Mostrando datos del **{start_date.strftime('%d/%m/%Y')}** al **{end_date.strftime('%d/%m/%Y')}** "
+    f"{periodo_txt} · Granularidad: **{sel_granularity}** "
     f"· Regiones activas: **{', '.join(sel_regions) if sel_regions else 'Ninguna'}**"
 )
 
@@ -367,25 +430,14 @@ with tab_exec:
     col_left, col_right = st.columns([2, 1])
 
     with col_left:
-        st.subheader("Evolución Diaria de Ingresos (Tienda vs Online)")
-        granularity = st.radio(
-            "Agrupación temporal",
-            options=["Diaria", "Semanal"],
-            horizontal=True,
-            key="exec_granularity",
-        )
-        ts_df = f_region_dia.groupby("fecha", as_index=False)[
+        st.subheader(f"Evolución {sel_granularity} de Ingresos (Tienda vs Online)")
+        ts_df = f_region_dia.copy()
+        ts_df["periodo"] = _bucket_date(ts_df["fecha"], sel_granularity)
+        ts_df = ts_df.groupby("periodo", as_index=False)[
             ["importe_tienda_eur", "importe_online_eur"]
         ].sum()
-        if granularity == "Semanal" and not ts_df.empty:
-            ts_df = (
-                ts_df.set_index("fecha")
-                .resample("W-MON")
-                .sum()
-                .reset_index()
-            )
         ts_melt = ts_df.melt(
-            id_vars="fecha",
+            id_vars="periodo",
             value_vars=["importe_tienda_eur", "importe_online_eur"],
             var_name="Canal",
             value_name="Ingresos (€)",
@@ -395,14 +447,14 @@ with tab_exec:
         )
         fig_ts = px.area(
             ts_melt,
-            x="fecha",
+            x="periodo",
             y="Ingresos (€)",
             color="Canal",
             color_discrete_map={"Tienda física": "#2563EB", "Online": "#10B981"},
-            labels={"fecha": "Fecha"},
+            labels={"periodo": "Fecha"},
         )
         fig_ts.update_layout(height=360, margin=dict(l=10, r=10, t=20, b=10), legend_title_text="")
-        st.plotly_chart(fig_ts, use_container_width=True)
+        st.plotly_chart(fig_ts, width="stretch")
 
     with col_right:
         st.subheader("Ingresos por Región y Canal")
@@ -428,7 +480,7 @@ with tab_exec:
             labels={"region": "Región"},
         )
         fig_reg.update_layout(height=360, margin=dict(l=10, r=10, t=20, b=10), legend_title_text="")
-        st.plotly_chart(fig_reg, use_container_width=True)
+        st.plotly_chart(fig_reg, width="stretch")
 
     st.subheader("Contexto Externo: Meteorología y Festivos")
     c_w1, c_w2 = st.columns(2)
@@ -457,7 +509,7 @@ with tab_exec:
             title="Impacto de Festivos en Ingreso Medio Diario",
         )
         fig_fest.update_layout(height=320, margin=dict(l=10, r=10, t=40, b=10))
-        st.plotly_chart(fig_fest, use_container_width=True)
+        st.plotly_chart(fig_fest, width="stretch")
 
     with c_w2:
         weather_df = f_region_dia.dropna(subset=["tmax_c", "lluvia_mm"]).copy()
@@ -477,7 +529,7 @@ with tab_exec:
             title="Relación Temperatura Máxima vs Ventas en Tienda",
         )
         fig_wx.update_layout(height=320, margin=dict(l=10, r=10, t=40, b=10))
-        st.plotly_chart(fig_wx, use_container_width=True)
+        st.plotly_chart(fig_wx, width="stretch")
 
 # =====================================================================
 # TAB 2: LOGÍSTICA, CUELLOS DE BOTELLA Y WIP
@@ -536,7 +588,7 @@ with tab_log:
                 title=f"Desglose de Tiempos por Etapa ({stat_mode})",
             )
             fig_stage.update_layout(height=360, margin=dict(l=10, r=10, t=40, b=10))
-            st.plotly_chart(fig_stage, use_container_width=True)
+            st.plotly_chart(fig_stage, width="stretch")
 
         with col_l2:
             st.subheader("Desempeño por Transportista y Canal")
@@ -565,7 +617,48 @@ with tab_log:
             )
             fig_carrier.update_traces(textposition="outside")
             fig_carrier.update_layout(height=360, margin=dict(l=10, r=10, t=40, b=10), yaxis_range=[0, 108])
-            st.plotly_chart(fig_carrier, use_container_width=True)
+            st.plotly_chart(fig_carrier, width="stretch")
+
+        st.subheader(f"Evolución {sel_granularity} de Pedidos Online y Puntualidad")
+        log_ts = f_pedidos.copy()
+        log_ts["periodo"] = _bucket_date(log_ts["fecha"], sel_granularity)
+        log_ts = (
+            log_ts.groupby("periodo", as_index=False)
+            .agg(
+                pedidos=("order_id", "count"),
+                pct_a_tiempo=(
+                    "a_tiempo",
+                    lambda s: 100 * s.dropna().astype(bool).mean() if len(s.dropna()) else None,
+                ),
+            )
+            .sort_values("periodo")
+        )
+        fig_log_ts = go.Figure()
+        fig_log_ts.add_bar(
+            x=log_ts["periodo"],
+            y=log_ts["pedidos"],
+            name="Pedidos",
+            marker_color="#2563EB",
+            yaxis="y",
+        )
+        fig_log_ts.add_trace(
+            go.Scatter(
+                x=log_ts["periodo"],
+                y=log_ts["pct_a_tiempo"],
+                name="% A tiempo",
+                mode="lines+markers",
+                line=dict(color="#10B981", width=2.5),
+                yaxis="y2",
+            )
+        )
+        fig_log_ts.update_layout(
+            height=300,
+            margin=dict(l=10, r=10, t=20, b=10),
+            yaxis=dict(title="Pedidos"),
+            yaxis2=dict(title="% A tiempo", overlaying="y", side="right", range=[0, 105]),
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
+        )
+        st.plotly_chart(fig_log_ts, width="stretch")
 
         st.subheader("Trabajo en Curso Diario (WIP al cierre del día)")
         if not f_wip.empty:
@@ -585,7 +678,7 @@ with tab_log:
                 labels={"fecha": "Fecha", "pedidos_abiertos": "Pedidos abiertos"},
             )
             fig_wip.update_layout(height=320, margin=dict(l=10, r=10, t=20, b=10))
-            st.plotly_chart(fig_wip, use_container_width=True)
+            st.plotly_chart(fig_wip, width="stretch")
 
         with st.expander("🔍 Explorador de Pedidos (`gold.pedidos_360`)"):
             col_f1, col_f2, col_f3 = st.columns(3)
@@ -615,7 +708,7 @@ with tab_log:
                 "margen_eur",
                 "n_tickets",
             ]
-            st.dataframe(table_df[cols_show].head(200), use_container_width=True, hide_index=True)
+            st.dataframe(table_df[cols_show].head(200), width="stretch", hide_index=True)
             st.download_button(
                 "Descargar pedidos filtrados (CSV)",
                 data=table_df[cols_show].to_csv(index=False).encode("utf-8"),
@@ -668,7 +761,7 @@ with tab_inv:
                     labels=dict(x="Región", y="Categoría", color="Riesgo (%)"),
                 )
                 fig_hm.update_layout(height=360, margin=dict(l=10, r=10, t=20, b=10))
-                st.plotly_chart(fig_hm, use_container_width=True)
+                st.plotly_chart(fig_hm, width="stretch")
 
         with col_i2:
             st.subheader("Cobertura vs Margen 28d (Priorización)")
@@ -687,7 +780,7 @@ with tab_inv:
                 },
             )
             fig_sc.update_layout(height=360, margin=dict(l=10, r=10, t=20, b=10))
-            st.plotly_chart(fig_sc, use_container_width=True)
+            st.plotly_chart(fig_sc, width="stretch")
 
         st.subheader("Top SKU-Tienda Prioritarios para Reposición")
         top_risk = (
@@ -710,7 +803,7 @@ with tab_inv:
                 "margin_28d",
                 "priority_score",
             ]
-            st.dataframe(top_risk[show_inv], use_container_width=True, hide_index=True)
+            st.dataframe(top_risk[show_inv], width="stretch", hide_index=True)
 
 # =====================================================================
 # TAB 4: CLIENTES Y COHORTES
@@ -743,7 +836,7 @@ with tab_coh:
                 labels=dict(x="Mes desde alta (month_index)", y="Mes de cohorte", color="Retención (%)"),
             )
             fig_coh.update_layout(height=380, margin=dict(l=10, r=10, t=20, b=10))
-            st.plotly_chart(fig_coh, use_container_width=True)
+            st.plotly_chart(fig_coh, width="stretch")
 
         with col_c2:
             st.subheader("Curvas de Retención por Cohorte")
@@ -756,32 +849,54 @@ with tab_coh:
                 labels={"month_index": "Meses desde el alta", "retention_pct": "Retención (%)"},
             )
             fig_line_coh.update_layout(height=380, margin=dict(l=10, r=10, t=20, b=10))
-            st.plotly_chart(fig_line_coh, use_container_width=True)
+            st.plotly_chart(fig_line_coh, width="stretch")
 
         c_b1, c_b2 = st.columns(2)
         with c_b1:
             if not sens_df.empty:
                 st.subheader("Sensibilidad de Cohortes (Original vs Filtrado)")
-                st.dataframe(sens_df, use_container_width=True, hide_index=True)
+                st.dataframe(sens_df, width="stretch", hide_index=True)
 
         with c_b2:
             if not clientes_df.empty:
-                st.subheader("Clientes por Canal de Captación (`silver.clientes`)")
-                ch_cnt = (
-                    clientes_df.groupby("acquisition_channel", as_index=False)["customer_id"]
-                    .count()
-                    .rename(columns={"customer_id": "Clientes", "acquisition_channel": "Canal"})
-                    .sort_values("Clientes", ascending=False)
-                )
-                fig_acq = px.bar(
-                    ch_cnt,
-                    x="Canal",
-                    y="Clientes",
-                    color="Canal",
-                    color_discrete_sequence=COLOR_PALETTE,
-                )
-                fig_acq.update_layout(height=280, showlegend=False, margin=dict(l=10, r=10, t=20, b=10))
-                st.plotly_chart(fig_acq, use_container_width=True)
+                f_clientes = _filter_by_time(clientes_df, "signup_date", ts_start, ts_end, sel_months)
+                st.subheader("Captación de Clientes (`silver.clientes`)")
+                if f_clientes.empty:
+                    st.info("No hay altas de clientes en el rango temporal seleccionado.")
+                else:
+                    ch_cnt = (
+                        f_clientes.groupby("acquisition_channel", as_index=False)["customer_id"]
+                        .count()
+                        .rename(columns={"customer_id": "Clientes", "acquisition_channel": "Canal"})
+                        .sort_values("Clientes", ascending=False)
+                    )
+                    fig_acq = px.bar(
+                        ch_cnt,
+                        x="Canal",
+                        y="Clientes",
+                        color="Canal",
+                        color_discrete_sequence=COLOR_PALETTE,
+                    )
+                    fig_acq.update_layout(height=260, showlegend=False, margin=dict(l=10, r=10, t=20, b=10))
+                    st.plotly_chart(fig_acq, width="stretch")
+
+                    f_clientes["periodo"] = _bucket_date(f_clientes["signup_date"], sel_granularity)
+                    altas_ts = (
+                        f_clientes.groupby("periodo", as_index=False)["customer_id"]
+                        .count()
+                        .rename(columns={"customer_id": "Altas"})
+                        .sort_values("periodo")
+                    )
+                    fig_altas = px.area(
+                        altas_ts,
+                        x="periodo",
+                        y="Altas",
+                        color_discrete_sequence=["#2563EB"],
+                        labels={"periodo": "Fecha de alta", "Altas": "Nuevos clientes"},
+                        title=f"Altas de Clientes ({sel_granularity})",
+                    )
+                    fig_altas.update_layout(height=240, margin=dict(l=10, r=10, t=35, b=10))
+                    st.plotly_chart(fig_altas, width="stretch")
 
 # =====================================================================
 # TAB 5: SOPORTE Y CLASIFICACIÓN DE TICKETS
@@ -794,7 +909,7 @@ with tab_tkt:
     if tkt_df.empty:
         st.info("No se encontraron los ficheros Gold de tickets (`lake/gold/tickets_clasificados.parquet`).")
     else:
-        f_tkt = tkt_df[(tkt_df["fecha"] >= ts_start) & (tkt_df["fecha"] <= ts_end)].copy()
+        f_tkt = _filter_by_time(tkt_df, "fecha", ts_start, ts_end, sel_months)
         t_channels = sorted(f_tkt["channel"].dropna().unique())
         sel_t_ch = st.multiselect("Canal de soporte", options=t_channels, default=t_channels, key="tkt_ch")
         f_tkt = f_tkt[f_tkt["channel"].isin(sel_t_ch)]
@@ -826,7 +941,7 @@ with tab_tkt:
                 labels={"assigned_topic": "Tema", "tickets": "Tickets", "urgencia_media": "Urgencia media"},
             )
             fig_topic.update_layout(height=340, margin=dict(l=10, r=10, t=20, b=10))
-            st.plotly_chart(fig_topic, use_container_width=True)
+            st.plotly_chart(fig_topic, width="stretch")
 
         with col_t2:
             st.subheader("Acciones de Enrutamiento por Canal")
@@ -844,13 +959,34 @@ with tab_tkt:
                 labels={"routing_action": "Acción de enrutamiento", "channel": "Canal"},
             )
             fig_route.update_layout(height=340, margin=dict(l=10, r=10, t=20, b=10))
-            st.plotly_chart(fig_route, use_container_width=True)
+            st.plotly_chart(fig_route, width="stretch")
+
+        if not f_tkt.empty:
+            st.subheader(f"Evolución {sel_granularity} de Tickets por Tema")
+            tkt_ts = f_tkt.copy()
+            tkt_ts["periodo"] = _bucket_date(tkt_ts["fecha"], sel_granularity)
+            tkt_ts = (
+                tkt_ts.groupby(["periodo", "assigned_topic"], as_index=False)["ticket_id"]
+                .count()
+                .rename(columns={"ticket_id": "Tickets"})
+            )
+            fig_tkt_ts = px.area(
+                tkt_ts,
+                x="periodo",
+                y="Tickets",
+                color="assigned_topic",
+                color_discrete_sequence=COLOR_PALETTE,
+                labels={"periodo": "Fecha", "assigned_topic": "Tema"},
+            )
+            fig_tkt_ts.update_layout(height=300, margin=dict(l=10, r=10, t=20, b=10))
+            st.plotly_chart(fig_tkt_ts, width="stretch")
 
         col_m1, col_m2 = st.columns([1, 1.3])
         with col_m1:
             if not met_tkt_df.empty:
                 st.subheader("Evaluación de Modelos NLP")
-                st.dataframe(met_tkt_df, use_container_width=True, hide_index=True)
+                st.caption("Fuente: `lake/gold/metricas_clasificacion.parquet` (notebook `09_clasificacion_tickets.ipynb`).")
+                st.dataframe(met_tkt_df, width="stretch", hide_index=True)
         with col_m2:
             st.subheader("Cola de Tickets Prioritarios")
             prio_df = f_tkt.sort_values(["queue_priority", "urgency_score"], ascending=[True, False]).head(50)
@@ -866,7 +1002,7 @@ with tab_tkt:
                         "model_confidence",
                     ]
                 ],
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
             )
 
@@ -876,7 +1012,7 @@ with tab_tkt:
 with tab_qual:
     st.subheader("Impacto de la Limpieza: KPIs Ingenuos (Bronze) vs Validados (Silver/Gold)")
     if not kpi_comp.empty:
-        st.dataframe(kpi_comp, use_container_width=True, hide_index=True)
+        st.dataframe(kpi_comp, width="stretch", hide_index=True)
         fig_kpi = px.bar(
             kpi_comp,
             x="kpi",
@@ -888,7 +1024,7 @@ with tab_qual:
         )
         fig_kpi.update_traces(textposition="outside")
         fig_kpi.update_layout(height=340, margin=dict(l=10, r=10, t=20, b=10))
-        st.plotly_chart(fig_kpi, use_container_width=True)
+        st.plotly_chart(fig_kpi, width="stretch")
 
     col_q1, col_q2 = st.columns(2)
     with col_q1:
@@ -897,7 +1033,7 @@ with tab_qual:
         if not tests_df.empty:
             tests_show = tests_df.copy()
             tests_show["estado"] = tests_show["fallos"].map(lambda x: "✅ PASS" if x == 0 else "❌ FAIL")
-            st.dataframe(tests_show, use_container_width=True, hide_index=True)
+            st.dataframe(tests_show, width="stretch", hide_index=True)
 
     with col_q2:
         st.subheader("Filas en Cuarentena por Conjunto (`silver.cuarentena`)")
@@ -917,4 +1053,4 @@ with tab_qual:
                 color_discrete_sequence=COLOR_PALETTE,
             )
             fig_cuar.update_layout(height=320, showlegend=False, margin=dict(l=10, r=10, t=20, b=10))
-            st.plotly_chart(fig_cuar, use_container_width=True)
+            st.plotly_chart(fig_cuar, width="stretch")
